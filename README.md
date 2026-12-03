@@ -95,6 +95,15 @@ key di `index.html`. Pakai proxy: halaman memanggil **Cloudflare Worker**, Worke
 Dengan ini, key hanya ada di sisi Cloudflare dan tidak pernah muncul di halaman maupun di
 repo GitHub.
 
+**Untuk Gemini** (bukan OpenRouter): pakai file **`proxy/worker-gemini.js`** (bukan
+`worker.js`), dan ganti nama variabel secret-nya:
+`GEMINI_API_KEY` (isi = key Gemini kamu) + `ALLOWED_ORIGIN` + `CLIENT_TOKEN` + `MODEL`
+(default `gemini-3.5-flash-lite`).
+
+> ⚠️ **Kenapa tidak boleh ditanam langsung?** Saat dicoba, GitHub memblokir push-nya dengan
+> peringatan *"GCP API Key Bound to a Service Account"*. Key tipe ini bersifat sensitif, jadi
+> wajib lewat proxy dan tidak boleh ada di file publik.
+
 ---
 
 ## 3. Mengirim email
