@@ -95,8 +95,9 @@
     font-weight:700;font-size:11pt;line-height:1.3}
   /* Tanda tangan + cap */
   .sig-area{position:relative;display:inline-block;min-width:210px;margin:8px 0}
-  #capSlot{position:absolute;right:-12px;bottom:-18px}
-  #capSlot img{width:104px;height:auto;opacity:.92}
+  /* Cap ditempel menumpuk di atas tanda tangan (agak ke kiri + ke bawah) */
+  #capSlot{position:absolute;left:-14px;bottom:-24px;z-index:2}
+  #capSlot img{width:130px;height:auto;opacity:.9;mix-blend-mode:multiply}
   .surat-title{text-align:center;font-weight:700;text-decoration:underline;margin:0 0 16px;font-size:13pt}
 
   /* Signature */
@@ -367,6 +368,31 @@ function fileToDataURL(file, maxDim, cb){
       const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
       cv.getContext("2d").drawImage(im, 0, 0, w, h);
       cb(cv.toDataURL(/png/i.test(file.type) ? "image/png" : "image/jpeg", 0.85));
+    };
+    im.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// Khusus cap: hapus latar putih/terang → transparan (agar cap foto tetap rapi menumpuk di ttd).
+function capToDataURL(file, cb){
+  const reader = new FileReader();
+  reader.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const sc = Math.min(1, 500 / Math.max(im.width, im.height));
+      const w = Math.max(1, Math.round(im.width * sc)), h = Math.max(1, Math.round(im.height * sc));
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      const cx = cv.getContext("2d");
+      cx.drawImage(im, 0, 0, w, h);
+      try {
+        const d = cx.getImageData(0, 0, w, h), p = d.data;
+        for (let i = 0; i < p.length; i += 4){
+          if (p[i] > 232 && p[i+1] > 232 && p[i+2] > 232) p[i+3] = 0;  // putih → transparan
+        }
+        cx.putImageData(d, 0, 0);
+      } catch(e){ /* canvas ter-taint → biarkan apa adanya */ }
+      cb(cv.toDataURL("image/png"));
     };
     im.src = reader.result;
   };
@@ -736,7 +762,8 @@ function buildDocBlob(){
   .kop-custom .kop-logo{width:84px}
   .kop-custom .kop-text{text-align:center;font-weight:bold;font-size:11pt}
   .sig-area{position:relative;display:inline-block}
-  #capSlot img{width:104px}
+  #capSlot{position:absolute;left:-14px;bottom:-24px}
+  #capSlot img{width:130px;opacity:0.9}
 </style></head>
 <body>${inner}</body></html>`;
   return new Blob(["\ufeff", html], {type:"application/msword"});
@@ -883,7 +910,7 @@ $("btnCap").addEventListener("click", () => $("capFile").click());
 $("capFile").addEventListener("change", (e) => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
-  fileToDataURL(f, 500, (durl) => {
+  capToDataURL(f, (durl) => {
     CAP_DATA = durl;
     const slot = $("capSlot");
     if (slot) slot.innerHTML = `<img src="${durl}" alt="cap instansi">`;
