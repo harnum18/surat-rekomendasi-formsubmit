@@ -118,12 +118,13 @@
 
   /* ---------- Print: only the letter ---------- */
   @media print{
-    @page{ size:A4; margin:18mm 20mm; }
-    body{background:#fff}
+    /* margin 0 => browser tidak mencetak header/footer (tanggal, URL, nomor halaman) */
+    @page{ size:A4; margin:0; }
+    html,body{ background:#fff; }
     body *{ visibility:hidden !important; }
     #paper, #paper *{ visibility:visible !important; }
-    #paper{ position:absolute; left:0; top:0; width:100%; padding:0; margin:0;
-      box-shadow:none; border-radius:0; font-size:12pt; }
+    #paper{ position:absolute; left:0; top:0; width:100%; box-sizing:border-box;
+      padding:18mm 20mm; margin:0; box-shadow:none; border-radius:0; font-size:12pt; }
     #paperWrap{ background:#fff; padding:0; }
   }
 </style>
