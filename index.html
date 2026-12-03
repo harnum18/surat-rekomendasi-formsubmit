@@ -466,6 +466,8 @@ function looksFormal(s){
 /* cache hasil AI (localStorage) supaya teks sama tidak dihubungi AI dua kali */
 let AI_CACHE = (()=>{ try{ return JSON.parse(localStorage.getItem("sp_ai_cache")||"{}"); }catch(e){ return {}; } })();
 let AI_DOWN = false;                    // true jika AI error / kuota habis di sesi ini
+// Mode uji: buka dengan ?ai=off → perapihan AI dimatikan (tidak memakai kuota Gemini).
+try { if (/[?&]ai=off\b/.test(location.search)) AI_DOWN = true; } catch(e){}
 function cacheKey(t){ let h=0; for(let i=0;i<t.length;i++){ h=(h*31+t.charCodeAt(i))|0; } return "k"+h; }
 
 const AI_INSTRUCTION =
@@ -908,6 +910,17 @@ $("btnRestart").addEventListener("click", () => {
   setStep(1);
 });
 setStep(1);
+
+// Banner kecil kalau sedang mode uji (AI dimatikan)
+if (AI_DOWN){
+  try {
+    const n = document.createElement("div");
+    n.className = "status info show";
+    n.style.margin = "14px 0 0";
+    n.innerHTML = "🧪 <b>Mode uji</b> — perapihan bahasa AI dimatikan (tanpa memakai kuota). Hapus <code>?ai=off</code> dari URL untuk mengaktifkan lagi.";
+    document.querySelector(".wrap").insertBefore(n, document.querySelector("#steps"));
+  } catch(e){}
+}
 </script>
 </body>
 </html>
