@@ -94,10 +94,10 @@
   .kop-custom .kop-text{flex:1 1 auto;text-align:center;white-space:pre-wrap;
     font-weight:700;font-size:11pt;line-height:1.3}
   /* Tanda tangan + cap */
-  .sig-area{position:relative;display:inline-block;min-width:210px;margin:8px 0}
+  .sig-area{position:relative;display:inline-block;margin:8px 0}
   /* Cap ditempel menumpuk di atas tanda tangan (agak ke kiri + ke bawah) */
-  #capSlot{position:absolute;left:-14px;bottom:-24px;z-index:2}
-  #capSlot img{width:130px;height:auto;opacity:.9}
+  #capSlot{position:absolute;left:-10px;bottom:-20px;z-index:2}
+  #capSlot img{width:120px;height:auto;opacity:.9}
   .surat-title{text-align:center;font-weight:700;text-decoration:underline;margin:0 0 16px;font-size:13pt}
 
   /* Signature */
@@ -105,7 +105,7 @@
   .sig-slot{margin:8px 0}
   .sig-ph{display:inline-block;min-width:180px;height:60px;border:1px dashed #b9c2cc;
     border-radius:6px;color:#9aa4af;font-size:9pt;text-align:center;line-height:60px}
-  .sig-img{height:70px;width:auto;display:block}
+  .sig-img{height:64px;width:auto;display:block}
   #btnSign{margin-top:6px}
 
   /* Signature overlay */
@@ -375,6 +375,29 @@ function fileToDataURL(file, maxDim, cb){
 }
 
 // Khusus cap: hapus latar putih/terang → transparan (agar cap foto tetap rapi menumpuk di ttd).
+// Potong canvas ke area coretan saja (buang margin transparan) → posisi & ukuran ttd konsisten.
+function cropCanvas(src){
+  const w = src.width, h = src.height;
+  const d = src.getContext("2d").getImageData(0, 0, w, h).data;
+  let minX = w, minY = h, maxX = -1, maxY = -1;
+  for (let y = 0; y < h; y++){
+    for (let x = 0; x < w; x++){
+      if (d[(y * w + x) * 4 + 3] > 12){
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return src;                     // kosong
+  const pad = 6;
+  minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
+  maxX = Math.min(w - 1, maxX + pad); maxY = Math.min(h - 1, maxY + pad);
+  const out = document.createElement("canvas");
+  out.width = maxX - minX + 1; out.height = maxY - minY + 1;
+  out.getContext("2d").drawImage(src, minX, minY, out.width, out.height, 0, 0, out.width, out.height);
+  return out;
+}
+
 function capToDataURL(file, cb){
   const reader = new FileReader();
   reader.onload = () => {
@@ -756,14 +779,14 @@ function buildDocBlob(){
   .kop-company{font-weight:bold;font-size:11.5pt}
   .kop-addr{font-size:8pt}
   .surat-title{text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:16px}
-  .sig-img{height:70px}
+  .sig-img{height:64px}
   .sig-ph{color:#9aa4af}
   .kop-custom{display:flex;align-items:center;gap:14px;padding-bottom:8px;border-bottom:2px solid #2b3445;margin-bottom:16px}
   .kop-custom .kop-logo{width:84px}
   .kop-custom .kop-text{text-align:center;font-weight:bold;font-size:11pt}
   .sig-area{position:relative;display:inline-block}
-  #capSlot{position:absolute;left:-14px;bottom:-24px}
-  #capSlot img{width:130px;opacity:0.9}
+  #capSlot{position:absolute;left:-10px;bottom:-20px}
+  #capSlot img{width:120px;opacity:0.9}
 </style></head>
 <body>${inner}</body></html>`;
   return new Blob(["\ufeff", html], {type:"application/msword"});
@@ -880,7 +903,7 @@ $("sigClear").addEventListener("click", clearCanvas);
 $("sigCancel").addEventListener("click", closeSign);
 $("sigSave").addEventListener("click", () => {
   if (!dirty){ alert("Tanda tangan masih kosong."); return; }
-  const url = cv.toDataURL("image/png");
+  const url = (typeof cropCanvas === "function" ? cropCanvas(cv) : cv).toDataURL("image/png");
   const slot = $("sigSlot");
   if (slot) slot.innerHTML = `<img class="sig-img" src="${url}" alt="tanda tangan">`;
   const b = $("btnSign"); if (b) b.textContent = "✓ Tanda tangan tersimpan (ketuk untuk ubah)";
