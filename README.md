@@ -63,6 +63,40 @@ spasi, tanda baca) — tanpa tulis ulang bahasa.
 
 ---
 
+## 2b. Proxy AI (aman — key tidak tampil di halaman)
+
+Kalau kamu ingin pakai **API key yang sama** dengan aplikasi lain dan tetap aman, jangan tempel
+key di `index.html`. Pakai proxy: halaman memanggil **Cloudflare Worker**, Worker yang menyimpan key.
+
+**Setup (sekali, ~5 menit, gratis):**
+
+1. Daftar/masuk <https://dash.cloudflare.com> → menu **Workers & Pages** → **Create** →
+   **Create Worker** → beri nama, mis. `satupersen-ai` → **Deploy**.
+2. Klik **Edit code** → hapus isinya → tempel seluruh isi `proxy/worker.js` → **Deploy**.
+3. Masuk **Settings → Variables and Secrets**, tambahkan:
+   | Nama | Tipe | Nilai |
+   |---|---|---|
+   | `OPENROUTER_API_KEY` | **Secret** | key OpenRouter kamu (`sk-or-...`) |
+   | `ALLOWED_ORIGIN` | Text | `https://harnum18.github.io` |
+   | `CLIENT_TOKEN` | Secret | kata sandi bebas, mis. `sp-2024-xyz` *(opsional, disarankan)* |
+   | `MODEL` | Text | *(opsional)* model OpenRouter pilihanmu |
+4. Catat URL Worker-nya, mis. `https://satupersen-ai.<namamu>.workers.dev`.
+5. Isi `CONFIG.ai` di `index.html`:
+   ```js
+   ai: {
+     provider: "custom",
+     apiKey: "",
+     endpoint: "https://satupersen-ai.<namamu>.workers.dev",
+     clientToken: "sp-2024-xyz",   // sama dengan CLIENT_TOKEN di Worker
+     model: "",
+   }
+   ```
+
+Dengan ini, key hanya ada di sisi Cloudflare dan tidak pernah muncul di halaman maupun di
+repo GitHub.
+
+---
+
 ## 3. Mengirim email
 
 Sudah memakai **Web3Forms** (access key sudah tertanam). Tombol **Kirim** mengirim email berisi

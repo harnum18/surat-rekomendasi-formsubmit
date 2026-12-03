@@ -262,6 +262,7 @@ const CONFIG = {
     apiKey: "",
     model: "meta-llama/llama-3.3-70b-instruct:free",
     endpoint: "",
+    clientToken: "",
   },
 };
 
@@ -424,8 +425,10 @@ async function refineWithAI(){
     const j = await res.json();
     text = j?.choices?.[0]?.message?.content || "";
   } else if (ai.provider === "custom" && ai.endpoint){
+    const headers = { "Content-Type":"application/json" };
+    if (ai.clientToken) headers["X-Client-Token"] = ai.clientToken;
     const res = await fetch(ai.endpoint, {
-      method:"POST", headers:{"Content-Type":"application/json"},
+      method:"POST", headers,
       body: JSON.stringify({ instruction: AI_INSTRUCTION, content })
     });
     const j = await res.json();
