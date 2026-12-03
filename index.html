@@ -238,6 +238,7 @@
   </div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script>
 /* ============================================================
    KONFIGURASI
@@ -590,7 +591,16 @@ async function sendViaFormSubmit(data, withFile){
 
   if (withFile){
     try {
-      const file = new File([buildDocBlob()], docFileName(), { type: "application/msword" });
+      // Utamakan PDF (bisa dipreview di email). Gagal → pakai .doc.
+      let blob, fname, ftype;
+      try {
+        blob = await buildPdfBlob();
+        fname = docFileName().replace(/\.doc$/, ".pdf");
+        ftype = "application/pdf";
+      } catch(e){
+        blob = buildDocBlob(); fname = docFileName(); ftype = "application/msword";
+      }
+      const file = new File([blob], fname, { type: ftype });
       const dt = new DataTransfer(); dt.items.add(file);
       const fi = document.createElement("input");
       fi.type = "file"; fi.name = "attachment"; fi.files = dt.files;
@@ -654,6 +664,33 @@ function buildDocBlob(){
 <body>${inner}</body></html>`;
   return new Blob(["\ufeff", html], {type:"application/msword"});
 }
+// Render surat (#paper) menjadi PDF asli lewat html2pdf (html2canvas + jsPDF).
+async function buildPdfBlob(){
+  if (typeof html2pdf === "undefined") throw new Error("html2pdf tidak tersedia");
+  const clone = $("paper").cloneNode(true);
+  clone.removeAttribute("contenteditable");
+  clone.style.padding = "0";
+  clone.style.boxShadow = "none";
+  clone.style.borderRadius = "0";
+  clone.style.width = "190mm";
+  clone.style.boxSizing = "border-box";
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;left:-10000px;top:0;background:#fff;";
+  box.appendChild(clone);
+  document.body.appendChild(box);
+  try {
+    return await html2pdf().set({
+      margin: [18, 20, 18, 20],
+      image: { type: "jpeg", quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      pagebreak: { mode: ["css", "legacy"] }
+    }).from(box).outputPdf("blob");
+  } finally {
+    box.remove();
+  }
+}
+
 function downloadDoc(){
   const blob = buildDocBlob();
   const a = document.createElement("a");
