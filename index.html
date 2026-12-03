@@ -590,25 +590,21 @@ async function sendViaFormSubmit(data, withFile){
   Object.keys(data).forEach(k => add(k, data[k]));
 
   if (withFile){
+    // Lampirkan DUA file dengan NAMA FIELD BERBEDA (FormSubmit butuh ini agar keduanya terkirim):
+    // surat_pdf (bisa dipreview) + surat_doc (Word, bisa diedit).
+    const attach = (fieldName, blob, fname, ftype) => {
+      const dt = new DataTransfer(); dt.items.add(new File([blob], fname, { type: ftype }));
+      const fi = document.createElement("input");
+      fi.type = "file"; fi.name = fieldName; fi.files = dt.files;
+      form.appendChild(fi);
+    };
     try {
-      // Lampirkan DUA file: PDF (bisa dipreview) + DOC (Word, bisa diedit).
-      const dt = new DataTransfer();
-      let n = 0;
-      try {
-        const pdf = await buildPdfBlob();
-        dt.items.add(new File([pdf], docFileName().replace(/\.doc$/, ".pdf"), { type: "application/pdf" }));
-        n++;
-      } catch(e){}
-      try {
-        dt.items.add(new File([buildDocBlob()], docFileName(), { type: "application/msword" }));
-        n++;
-      } catch(e){}
-      if (n){
-        const fi = document.createElement("input");
-        fi.type = "file"; fi.name = "attachment"; fi.multiple = true; fi.files = dt.files;
-        form.appendChild(fi);
-      }
-    } catch(e){ /* browser tanpa DataTransfer → kirim tanpa lampiran */ }
+      const pdf = await buildPdfBlob();
+      attach("surat_pdf", pdf, docFileName().replace(/\.doc$/, ".pdf"), "application/pdf");
+    } catch(e){}
+    try {
+      attach("surat_doc", buildDocBlob(), docFileName(), "application/msword");
+    } catch(e){}
   }
 
   document.body.appendChild(form);
