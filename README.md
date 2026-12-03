@@ -153,3 +153,14 @@ Catatan perawatan:
 - `clientToken` ikut terlihat di halaman (bukan rahasia kuat) — fungsinya menahan pemakaian asal-asalan.
 - Proxy ini di-deploy lewat API (bukan lewat integrasi Git), jadi kalau `api/refine.js` diubah,
   perlu deploy ulang (kirim perintahnya saja).
+
+---
+
+## 7. Hemat kuota AI
+
+- **Sudah rapi → tidak dikirim ke AI.** Jawaban yang sudah formal (tidak ada kata informal,
+  ≥ 4 kata, diakhiri tanda baca) dilewati; surat cukup pakai perapian lokal.
+- **Cache.** Teks yang sama tidak dihubungi AI dua kali (hasil disimpan di `localStorage`).
+- **Hanya field yang perlu** yang dikirim (manfaat / pengalaman) bila salah satunya sudah rapi.
+- **Kuota habis / AI error → tetap jalan.** Generate tidak pernah gagal: otomatis lanjut dengan
+  perapian lokal, dan di sesi itu AI tidak dipanggil lagi (`AI_DOWN`).

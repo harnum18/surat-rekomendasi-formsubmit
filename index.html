@@ -389,6 +389,22 @@ function validate(){
 /* Hasil tulisan-ulang AI (kosong = pakai jawaban mentah + perapian lokal) */
 let REFINED = { manfaat: "", pengalaman: "" };
 
+/* --- hemat kuota AI: deteksi jawaban yang sudah cukup formal --- */
+const INFORMAL = /\b(oke|ok|okay|sih|aja|ajah|banget|bgt|gitu|gini|gimana|gmn|lumayan|biasa aja|yah|ya|ngga|nggak|gak|ga|udah|udh|trims|makasih|keren|top|hehe|haha|wkwk|deh|dong|pokoknya|intinya|bagus kok)\b/i;
+function looksFormal(s){
+  s = (s || "").trim();
+  if (!s) return true;                  // kosong → tidak perlu diolah
+  if (INFORMAL.test(s)) return false;
+  if (s.split(/\s+/).filter(Boolean).length < 4) return false;  // terlalu pendek → perlu diperjelas
+  if (!/[.!?]$/.test(s)) return false;  // belum jadi kalimat utuh
+  return true;
+}
+
+/* cache hasil AI (localStorage) supaya teks sama tidak dihubungi AI dua kali */
+let AI_CACHE = (()=>{ try{ return JSON.parse(localStorage.getItem("sp_ai_cache")||"{}"); }catch(e){ return {}; } })();
+let AI_DOWN = false;                    // true jika AI error / kuota habis di sesi ini
+function cacheKey(t){ let h=0; for(let i=0;i<t.length;i++){ h=(h*31+t.charCodeAt(i))|0; } return "k"+h; }
+
 const AI_INSTRUCTION =
 `Kamu editor surat resmi instansi pemerintah Indonesia. Tulis ULANG jawaban klien di bawah menjadi bahasa Indonesia BAKU dan formal untuk surat rekomendasi, mengalir, dan enak dibaca. Aturan: pertahankan fakta, jangan menambah informasi baru, jangan memberi komentar/pendapat tambahan, jangan memakai kata "kami" untuk pihak Satu Persen. Balas HANYA JSON valid dengan format {"manfaat":"...","pengalaman":"..."} (pengalaman boleh string kosong bila tidak ada data).`;
 
@@ -396,8 +412,14 @@ async function refineWithAI(){
   const ai = CONFIG.ai || {};
   if (!ai.apiKey && !(ai.provider === "custom" && ai.endpoint)) return;
 
-  const content =
-    `Manfaat: ${val("manfaat")}\nPengalaman: ${val("pengalaman")}`;
+  const m = val("manfaat"), p = val("pengalaman");
+  const needM = !looksFormal(m), needP = !looksFormal(p);
+  if (!needM && !needP) return;          // sudah rapi → tidak memakai kuota
+
+  // hanya kirim field yang perlu dirapikan
+  const content = (needM ? `Manfaat: ${m}\n` : "") + (needP ? `Pengalaman: ${p}\n` : "");
+  const ck = cacheKey(content);
+  if (AI_CACHE[ck]) { REFINED = AI_CACHE[ck]; return; }   // pakai hasil lama (gratis)
 
   let text = "";
   if (ai.provider === "gemini"){
@@ -437,7 +459,13 @@ async function refineWithAI(){
   }
 
   const parsed = parseAI(text);
-  if (parsed) REFINED = parsed;
+  if (parsed){
+    if (!needM) parsed.manfaat = "";     // yang sudah rapi dibiarkan apa adanya
+    if (!needP) parsed.pengalaman = "";
+    REFINED = parsed;
+    AI_CACHE[ck] = parsed;
+    try { localStorage.setItem("sp_ai_cache", JSON.stringify(AI_CACHE)); } catch(e){}
+  }
 }
 
 function parseAI(text){
@@ -459,11 +487,14 @@ $("btnGenerate").addEventListener("click", async () => {
   btn.disabled = true; btn.textContent = "Menyusun…";
   REFINED = { manfaat: "", pengalaman: "" };
   try {
-    if (CONFIG.ai && (CONFIG.ai.apiKey || (CONFIG.ai.provider === "custom" && CONFIG.ai.endpoint))){
+    const aiReady = CONFIG.ai && (CONFIG.ai.apiKey || (CONFIG.ai.provider === "custom" && CONFIG.ai.endpoint));
+    if (aiReady && !AI_DOWN){
       btn.textContent = "Merapikan bahasa…";
       await refineWithAI();
     }
-  } catch(e){ /* gagal AI → pakai perapian lokal */ }
+  } catch(e){
+    AI_DOWN = true;   // AI/kuota bermasalah → sesi ini langsung pakai perapian lokal
+  }
   $("paper").innerHTML = buildLetterHTML();
   btn.disabled = false; btn.textContent = "Generate Surat  →";
   setStep(2);
