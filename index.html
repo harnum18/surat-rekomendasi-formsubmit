@@ -562,7 +562,7 @@ async function submitWeb3Forms(data, withFile){
   return j;
 }
 
-// Kirim via FormSubmit.co (mendukung lampiran di plan gratis).
+// Kirim via FormSubmit.co (lampiran PDF + DOC, gratis).
 // POST multipart via form tersembunyi + iframe, supaya halaman tidak berpindah.
 async function sendViaFormSubmit(data, withFile){
   const frameName = "sp_fs_frame";
@@ -591,20 +591,23 @@ async function sendViaFormSubmit(data, withFile){
 
   if (withFile){
     try {
-      // Utamakan PDF (bisa dipreview di email). Gagal → pakai .doc.
-      let blob, fname, ftype;
+      // Lampirkan DUA file: PDF (bisa dipreview) + DOC (Word, bisa diedit).
+      const dt = new DataTransfer();
+      let n = 0;
       try {
-        blob = await buildPdfBlob();
-        fname = docFileName().replace(/\.doc$/, ".pdf");
-        ftype = "application/pdf";
-      } catch(e){
-        blob = buildDocBlob(); fname = docFileName(); ftype = "application/msword";
+        const pdf = await buildPdfBlob();
+        dt.items.add(new File([pdf], docFileName().replace(/\.doc$/, ".pdf"), { type: "application/pdf" }));
+        n++;
+      } catch(e){}
+      try {
+        dt.items.add(new File([buildDocBlob()], docFileName(), { type: "application/msword" }));
+        n++;
+      } catch(e){}
+      if (n){
+        const fi = document.createElement("input");
+        fi.type = "file"; fi.name = "attachment"; fi.multiple = true; fi.files = dt.files;
+        form.appendChild(fi);
       }
-      const file = new File([blob], fname, { type: ftype });
-      const dt = new DataTransfer(); dt.items.add(file);
-      const fi = document.createElement("input");
-      fi.type = "file"; fi.name = "attachment"; fi.files = dt.files;
-      form.appendChild(fi);
     } catch(e){ /* browser tanpa DataTransfer → kirim tanpa lampiran */ }
   }
 
