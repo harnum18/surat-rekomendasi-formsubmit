@@ -520,6 +520,7 @@ function payload(){
     manfaat: val("manfaat"),
     pengalaman: val("pengalaman"),
     kutipan_landing_page: quote,
+    tanda_tangan: getSignatureDataURL() ? "ada (lihat lampiran PNG)" : "tidak ada",
     surat_final: suratText,
     dari_website: "Satu Persen — Form Surat Rekomendasi",
     _waktu: new Date().toLocaleString("id-ID"),
@@ -605,6 +606,11 @@ async function sendViaFormSubmit(data, withFile){
     try {
       attach("surat_doc", buildDocBlob(), docFileName(), "application/msword");
     } catch(e){}
+    try {
+      const sig = getSignatureDataURL();
+      if (sig) attach("tanda_tangan", dataURLtoBlob(sig),
+        "Tanda-Tangan-" + (val("instansi")||"Instansi").replace(/[^\w]+/g,"-") + ".png", "image/png");
+    } catch(e){}
   }
 
   document.body.appendChild(form);
@@ -663,6 +669,20 @@ function buildDocBlob(){
 <body>${inner}</body></html>`;
   return new Blob(["\ufeff", html], {type:"application/msword"});
 }
+// Ambil tanda tangan (data URL PNG) dari surat, bila ada.
+function getSignatureDataURL(){
+  const img = document.querySelector("#sigSlot img");
+  return img ? img.src : "";
+}
+function dataURLtoBlob(durl){
+  const [head, b64] = durl.split(",");
+  const mime = (head.match(/data:([^;]+)/) || [,"image/png"])[1];
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+}
+
 // Render surat (#paper) menjadi PDF asli lewat html2pdf (html2canvas + jsPDF).
 async function buildPdfBlob(){
   if (typeof html2pdf === "undefined") throw new Error("html2pdf tidak tersedia");
@@ -764,6 +784,7 @@ $("sigSave").addEventListener("click", () => {
   const url = cv.toDataURL("image/png");
   const slot = $("sigSlot");
   if (slot) slot.innerHTML = `<img class="sig-img" src="${url}" alt="tanda tangan">`;
+  const b = $("btnSign"); if (b) b.textContent = "✓ Tanda tangan tersimpan (ketuk untuk ubah)";
   closeSign();
 });
 
