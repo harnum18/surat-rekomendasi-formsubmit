@@ -666,27 +666,34 @@ function buildDocBlob(){
 // Render surat (#paper) menjadi PDF asli lewat html2pdf (html2canvas + jsPDF).
 async function buildPdfBlob(){
   if (typeof html2pdf === "undefined") throw new Error("html2pdf tidak tersedia");
+  // PENTING: html2canvas tidak bisa merender elemen di luar layar (blank).
+  // Jadi stage dirender di dalam layar, dan elemen lain diabaikan (ignoreElements)
+  // supaya hasilnya hanya surat, tanpa UI form yang menumpuk.
+  const stage = document.createElement("div");
+  stage.id = "pdfStage";
+  stage.style.cssText = "position:fixed;left:0;top:0;width:190mm;background:#fff;z-index:2147483647;";
+
   const clone = $("paper").cloneNode(true);
   clone.removeAttribute("contenteditable");
-  clone.style.padding = "0";
-  clone.style.boxShadow = "none";
-  clone.style.borderRadius = "0";
-  clone.style.width = "190mm";
-  clone.style.boxSizing = "border-box";
-  const box = document.createElement("div");
-  box.style.cssText = "position:fixed;left:-10000px;top:0;background:#fff;";
-  box.appendChild(clone);
-  document.body.appendChild(box);
+  clone.style.cssText = "width:190mm;box-sizing:border-box;padding:0;margin:0;background:#fff;" +
+    "box-shadow:none;border-radius:0;font-family:Georgia,'Times New Roman',serif;font-size:12pt;line-height:1.6;color:#111;";
+  stage.appendChild(clone);
+  document.body.appendChild(stage);
+
+  const keep = (el) => el === stage || stage.contains(el);
   try {
     return await html2pdf().set({
       margin: [18, 20, 18, 20],
       image: { type: "jpeg", quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+      html2canvas: {
+        scale: 2, useCORS: true, backgroundColor: "#ffffff",
+        ignoreElements: (el) => !keep(el)
+      },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
       pagebreak: { mode: ["css", "legacy"] }
-    }).from(box).outputPdf("blob");
+    }).from(clone).outputPdf("blob");
   } finally {
-    box.remove();
+    stage.remove();
   }
 }
 
@@ -698,7 +705,19 @@ function downloadDoc(){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-function downloadPdf(){ window.print(); }
+async function downloadPdf(){
+  // Unduh PDF yang sama seperti lampiran email (bukan dialog cetak).
+  try {
+    const blob = await buildPdfBlob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = docFileName().replace(/\.doc$/, ".pdf");
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch(e){
+    window.print();   // cadangan: dialog cetak
+  }
+}
 
 /* ============================================================
    Tanda tangan (canvas)
