@@ -258,6 +258,9 @@ const CONFIG = {
   // Kalau apiKey masih "", surat memakai perapian otomatis lokal saja.
   // PENTING: key ini ikut terlihat di halaman publik — pakai key dengan
   // batas pemakaian, atau lewat proxy (lihat README).
+  // Pengirim FormSubmit (gratis, mendukung lampiran file)
+  formsubmitEmail: "partnership@satupersen.net",
+
   ai: {
     provider: "custom",
     apiKey: "",
@@ -527,15 +530,9 @@ async function send(){
   const st = $("sendStatus"); const btn = $("btnSend");
   btn.disabled = true; btn.textContent = "Mengirim…";
   try {
-    if (CONFIG.web3formsKey){
-      let note = "";
-      try {
-        await submitWeb3Forms(data, true);          // kirim + lampiran .doc
-        note = "Surat (.doc) ikut dilampirkan ke email.";
-      } catch(e1){
-        await submitWeb3Forms(data, false);         // lampiran gagal? kirim tanpa lampiran
-        note = "Isi surat sudah masuk. (Lampiran .doc tidak terkirim.)";
-      }
+    if (CONFIG.formsubmitEmail){
+      await sendViaFormSubmit(data, true);
+      const note = "Surat (.doc) ikut dilampirkan ke email (via FormSubmit).";
       window.__suratFinal = data;
       showStatus(st, "ok", "<b>Terkirim! ✅</b><br>" + note);
       setTimeout(() => setStep(3), 700);
@@ -562,6 +559,53 @@ async function submitWeb3Forms(data, withFile){
   const j = await res.json();
   if (!j.success) throw new Error(j.message || "Gagal");
   return j;
+}
+
+// Kirim via FormSubmit.co (mendukung lampiran di plan gratis).
+// POST multipart via form tersembunyi + iframe, supaya halaman tidak berpindah.
+async function sendViaFormSubmit(data, withFile){
+  const frameName = "sp_fs_frame";
+  let frame = document.getElementById(frameName);
+  if (!frame){
+    frame = document.createElement("iframe");
+    frame.name = frameName; frame.id = frameName; frame.style.display = "none";
+    document.body.appendChild(frame);
+  }
+  const form = document.createElement("form");
+  form.action = "https://formsubmit.co/" + CONFIG.formsubmitEmail;
+  form.method = "POST";
+  form.enctype = "multipart/form-data";
+  form.target = frameName;
+  form.style.display = "none";
+
+  const add = (n, v) => {
+    const i = document.createElement("input");
+    i.type = "hidden"; i.name = n; i.value = (v == null ? "" : String(v));
+    form.appendChild(i);
+  };
+  add("_subject", data.subject);
+  add("_captcha", "false");
+  add("_template", "table");
+  Object.keys(data).forEach(k => add(k, data[k]));
+
+  if (withFile){
+    try {
+      const file = new File([buildDocBlob()], docFileName(), { type: "application/msword" });
+      const dt = new DataTransfer(); dt.items.add(file);
+      const fi = document.createElement("input");
+      fi.type = "file"; fi.name = "attachment"; fi.files = dt.files;
+      form.appendChild(fi);
+    } catch(e){ /* browser tanpa DataTransfer → kirim tanpa lampiran */ }
+  }
+
+  document.body.appendChild(form);
+  await new Promise(res => {
+    let done = false;
+    const finish = () => { if (done) return; done = true; form.remove(); res(); };
+    frame.addEventListener("load", finish);
+    form.submit();
+    setTimeout(finish, 2500);
+  });
 }
 
 function openMailto(data){

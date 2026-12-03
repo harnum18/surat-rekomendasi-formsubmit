@@ -164,3 +164,10 @@ Catatan perawatan:
 - **Hanya field yang perlu** yang dikirim (manfaat / pengalaman) bila salah satunya sudah rapi.
 - **Kuota habis / AI error → tetap jalan.** Generate tidak pernah gagal: otomatis lanjut dengan
   perapian lokal, dan di sesi itu AI tidak dipanggil lagi (`AI_DOWN`).
+
+---
+## Varian FormSubmit (untuk perbandingan)
+
+Cabang `formsubmit`: pengiriman email memakai **FormSubmit.co** (gratis, **mendukung lampiran
+file**), menggantikan Web3Forms. Aktifkan dengan sekali klik tautan konfirmasi yang dikirim ke
+`partnership@satupersen.net` saat submit pertama.
