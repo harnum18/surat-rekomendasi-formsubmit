@@ -30,16 +30,36 @@ Surat otomatis memakai **kop Satu Persen** (logo + `PT. Satu Persen Edukasi` + a
 
 ---
 
-## 2. Tentang "kalimatnya dirapikan"
+## 2. Kalimat dirapikan oleh AI (opsional tapi disarankan)
 
-Jawaban klien **tidak disalin mentah**. Saat ini berlaku **perapian otomatis lokal**:
-menghapus spasi berlebih, mengapitalkan awal kalimat, dan memastikan tanda baca akhir — jadi
-suratnya sudah lebih rapi dari input mentah.
+Jawaban klien **ditulis ulang** jadi bahasa Indonesia baku oleh AI sebelum masuk surat.
+Contoh: `"pelatihan yang diberikan oke sih"` → `"Pelatihan yang diberikan sangat relevan dan
+sesuai kebutuhan instansi kami."`
 
-Untuk penulisan ulang penuh (mengubah kalimat tidak baku menjadi baku), perlu **langkah AI**.
-Sudah disiapkan hook-nya: isi `CONFIG.aiEndpoint` di `index.html` dengan endpoint yang menerima
-`{task, manfaat, pengalaman}` dan mengembalikan `{manfaat, pengalaman}`. Selama kosong, sistem
-memakai perapian lokal di atas.
+Aktifkan dengan mengisi `CONFIG.ai` di `index.html`:
+
+```js
+ai: {
+  provider: "openrouter",              // "openrouter" | "gemini" | "openai" | "custom"
+  apiKey: "ISI_API_KEY_DI_SINI",
+  model: "meta-llama/llama-3.3-70b-instruct:free",
+  endpoint: "",
+}
+```
+
+Cara dapat key:
+- **OpenRouter** (paling mudah, ada model gratis): daftar di <https://openrouter.ai/keys>
+- **Gemini** (gratis, bisa dibatasi ke situs): <https://aistudio.google.com/apikey>
+  — di Google Cloud bisa dibatasi *HTTP referrer* ke `https://harnum18.github.io/*` supaya
+  key tidak bisa dipakai sembarangan.
+
+Kalau `apiKey` dibiarkan `""`, surat otomatis memakai **perapian lokal** saja (kapitalisasi,
+spasi, tanda baca) — tanpa tulis ulang bahasa.
+
+> ⚠️ **Keamanan:** key tertanam di halaman publik, jadi bisa dilihat orang. Sebaiknya pakai key
+> dengan **batas pemakaian**, atau lewat **proxy** (set `provider: "custom"` + `endpoint` ke
+> URL proxy, mis. Cloudflare Worker yang menyimpan key di sisi server).
+
 
 ---
 
