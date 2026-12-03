@@ -88,6 +88,15 @@
   .kop-company{font-weight:700;font-size:12pt;line-height:1.2}
   .kop-addr{font-size:7.8pt;line-height:1.4;color:#333;margin-top:4px}
   .kop-rule{border:none;border-top:2px solid #2b3445;margin:8px 0 20px}
+  /* Kop instansi sendiri (opsional) */
+  .kop-custom{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+  .kop-custom .kop-logo{width:84px;height:auto;flex:0 0 auto}
+  .kop-custom .kop-text{flex:1 1 auto;text-align:center;white-space:pre-wrap;
+    font-weight:700;font-size:11pt;line-height:1.3}
+  /* Tanda tangan + cap */
+  .sig-area{position:relative;display:inline-block;min-width:210px;margin:8px 0}
+  #capSlot{position:absolute;right:-12px;bottom:-18px}
+  #capSlot img{width:104px;height:auto;opacity:.92}
   .surat-title{text-align:center;font-weight:700;text-decoration:underline;margin:0 0 16px;font-size:13pt}
 
   /* Signature */
@@ -183,6 +192,18 @@
       <input type="text" id="rekomen" placeholder="cth: Program ini relevan dan berdampak nyata bagi instansi kami." />
     </div>
 
+    <div class="card">
+      <div class="q"><span class="n">3</span> Kop surat instansi <span style="font-weight:400;color:var(--muted);font-size:.85rem">(opsional)</span></div>
+      <p class="note" style="text-align:left;margin:0 0 4px">Biarkan kosong kalau ingin memakai kop <b>Satu Persen</b>. Isi kalau ingin kop instansi Bapak/Ibu sendiri.</p>
+
+      <label>Logo instansi</label>
+      <input type="file" id="kopLogo" accept="image/*" />
+      <img id="kopLogoPrev" class="hidden" style="max-width:120px;margin-top:8px;border:1px solid var(--line);border-radius:8px" alt="logo" />
+
+      <label>Teks kop surat</label>
+      <textarea id="kopText" style="min-height:80px" placeholder="PEMERINTAH KABUPATEN ...&#10;DINAS ...&#10;Jalan ..., Telp. ..."></textarea>
+    </div>
+
     <button class="btn btn-accent" id="btnGenerate" style="margin-top:16px">Generate Surat &nbsp;→</button>
   </div>
 
@@ -199,6 +220,8 @@
       <div class="editbar"><span>✏️</span><span>Mode edit aktif — perubahan langsung terbawa saat kirim / unduh.</span></div>
 
       <button class="btn btn-ghost" id="btnSign">✍️ Tambah tanda tangan</button>
+      <button class="btn btn-ghost" id="btnCap" style="margin-top:8px">🖃 Upload cap (opsional)</button>
+      <input type="file" id="capFile" accept="image/*" class="hidden" />
 
       <div class="btn-row">
         <button class="btn btn-ghost" id="btnDoc">⬇︎ Download .doc</button>
@@ -310,6 +333,46 @@ function showStatus(el, type, html){ el.className = "status show " + type; el.in
 /* ============================================================
    Bangun surat (HTML) — kop Satu Persen
    ============================================================ */
+let KOP_LOGO = "";   // dataURL logo kop instansi (opsional)
+let CAP_DATA = "";   // dataURL cap (opsional)
+
+// Kop surat: pakai kop instansi sendiri bila diisi, jika tidak → kop Satu Persen.
+function kopHTML(){
+  const text = val("kopText");
+  if (!KOP_LOGO && !text){
+    return `<div class="kop">
+      <img class="kop-logo" src="${LOGO}" alt="Satu Persen">
+      <div class="kop-meta">
+        <div class="kop-company">${esc(CONFIG.kop.company)}</div>
+        <div class="kop-addr">${esc(CONFIG.kop.address)}</div>
+      </div>
+    </div>
+    <hr class="kop-rule">`;
+  }
+  return `<div class="kop-custom">
+      ${KOP_LOGO ? `<img class="kop-logo" src="${KOP_LOGO}" alt="Logo instansi">` : ""}
+      <div class="kop-text">${esc(text)}</div>
+    </div>
+    <hr class="kop-rule">`;
+}
+
+// Baca file gambar → perkecil → dataURL (agar PDF/doc tidak berat).
+function fileToDataURL(file, maxDim, cb){
+  const reader = new FileReader();
+  reader.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const sc = Math.min(1, maxDim / Math.max(im.width, im.height));
+      const w = Math.max(1, Math.round(im.width * sc)), h = Math.max(1, Math.round(im.height * sc));
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      cv.getContext("2d").drawImage(im, 0, 0, w, h);
+      cb(cv.toDataURL(/png/i.test(file.type) ? "image/png" : "image/jpeg", 0.85));
+    };
+    im.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
 function buildLetterHTML(){
   const instansi = val("instansi");
   const nama = val("nama");
@@ -323,14 +386,7 @@ function buildLetterHTML(){
   if (peng) testimoni += " " + peng;
 
   return `
-    <div class="kop">
-      <img class="kop-logo" src="${LOGO}" alt="Satu Persen">
-      <div class="kop-meta">
-        <div class="kop-company">${esc(CONFIG.kop.company)}</div>
-        <div class="kop-addr">${esc(CONFIG.kop.address)}</div>
-      </div>
-    </div>
-    <hr class="kop-rule">
+    ${kopHTML()}
     <div class="surat-title">SURAT REKOMENDASI / TESTIMONI</div>
 
     <p>Yang bertanda tangan di bawah ini:</p>
@@ -347,7 +403,10 @@ function buildLetterHTML(){
     <p style="margin-top:18px">${esc(instansi) || "[Kota]"}, ${todayID()}</p>
     <div class="ttd-block">
       <p style="margin:0 0 6px">Hormat kami,</p>
-      <div id="sigSlot" class="sig-slot" contenteditable="false"><span class="sig-ph">(tempat tanda tangan)</span></div>
+      <div class="sig-area" contenteditable="false">
+        <div id="sigSlot" class="sig-slot"><span class="sig-ph">(tempat tanda tangan)</span></div>
+        <div id="capSlot">${CAP_DATA ? `<img src="${CAP_DATA}" alt="cap instansi">` : ""}</div>
+      </div>
       <p style="margin:8px 0 0">
         <b>${esc(nama) || "[nama]"}</b><br>
         ${esc(jabatan) || "[jabatan]"}<br>
@@ -521,6 +580,8 @@ function payload(){
     pengalaman: val("pengalaman"),
     kutipan_landing_page: quote,
     tanda_tangan: getSignatureDataURL() ? "ada (lihat lampiran PNG)" : "tidak ada",
+    kop_instansi: (KOP_LOGO || val("kopText")) ? "ada (kop instansi sendiri)" : "tidak ada (pakai kop Satu Persen)",
+    cap: CAP_DATA ? "ada (lihat lampiran PNG)" : "tidak ada",
     surat_final: suratText,
     dari_website: "Satu Persen — Form Surat Rekomendasi",
     _waktu: new Date().toLocaleString("id-ID"),
@@ -611,6 +672,10 @@ async function sendViaFormSubmit(data, withFile){
       if (sig) attach("tanda_tangan", dataURLtoBlob(sig),
         "Tanda-Tangan-" + (val("instansi")||"Instansi").replace(/[^\w]+/g,"-") + ".png", "image/png");
     } catch(e){}
+    try {
+      if (CAP_DATA) attach("cap", dataURLtoBlob(CAP_DATA),
+        "Cap-" + (val("instansi")||"Instansi").replace(/[^\w]+/g,"-") + ".png", "image/png");
+    } catch(e){}
   }
 
   document.body.appendChild(form);
@@ -665,6 +730,11 @@ function buildDocBlob(){
   .surat-title{text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:16px}
   .sig-img{height:70px}
   .sig-ph{color:#9aa4af}
+  .kop-custom{display:flex;align-items:center;gap:14px;padding-bottom:8px;border-bottom:2px solid #2b3445;margin-bottom:16px}
+  .kop-custom .kop-logo{width:84px}
+  .kop-custom .kop-text{text-align:center;font-weight:bold;font-size:11pt}
+  .sig-area{position:relative;display:inline-block}
+  #capSlot img{width:104px}
 </style></head>
 <body>${inner}</body></html>`;
   return new Blob(["\ufeff", html], {type:"application/msword"});
@@ -796,6 +866,29 @@ document.querySelector('.produk[value="Lainnya"]').addEventListener("change", e 
   if (!e.target.checked) $("produkLain").value = "";
 });
 
+// Logo kop instansi
+$("kopLogo").addEventListener("change", (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  fileToDataURL(f, 500, (durl) => {
+    KOP_LOGO = durl;
+    const p = $("kopLogoPrev"); p.src = durl; p.classList.remove("hidden");
+  });
+});
+
+// Cap: pilih file → langsung tempel di surat
+$("btnCap").addEventListener("click", () => $("capFile").click());
+$("capFile").addEventListener("change", (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  fileToDataURL(f, 500, (durl) => {
+    CAP_DATA = durl;
+    const slot = $("capSlot");
+    if (slot) slot.innerHTML = `<img src="${durl}" alt="cap instansi">`;
+    $("btnCap").textContent = "✓ Cap tersimpan (ketuk untuk ubah)";
+  });
+});
+
 $("btnDoc").addEventListener("click", downloadDoc);
 $("btnPdf").addEventListener("click", downloadPdf);
 $("btnSend").addEventListener("click", send);
@@ -807,6 +900,10 @@ $("btnDoc2").addEventListener("click", () => {
 $("btnRestart").addEventListener("click", () => {
   document.querySelectorAll("input, textarea").forEach(el => { if (el.type==="checkbox") el.checked=false; else el.value=""; });
   $("produkLain").classList.add("hidden");
+  KOP_LOGO = ""; CAP_DATA = "";
+  $("kopLogoPrev").classList.add("hidden");
+  $("btnSign").textContent = "✍️ Tambah tanda tangan";
+  $("btnCap").textContent = "🖃 Upload cap (opsional)";
   $("paper").innerHTML = "";
   setStep(1);
 });
