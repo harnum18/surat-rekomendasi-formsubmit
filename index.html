@@ -497,15 +497,17 @@ async function send(){
   btn.disabled = true; btn.textContent = "Mengirim…";
   try {
     if (CONFIG.web3formsKey){
-      const res = await fetch("https://api.web3forms.com/submit", {
-        method:"POST", headers:{"Content-Type":"application/json", Accept:"application/json"},
-        body: JSON.stringify({ access_key: CONFIG.web3formsKey, ...data })
-      });
-      const json = await res.json();
-      if (!json.success) throw new Error(json.message || "Gagal");
+      let note = "";
+      try {
+        await submitWeb3Forms(data, true);          // kirim + lampiran .doc
+        note = "Surat (.doc) ikut dilampirkan ke email.";
+      } catch(e1){
+        await submitWeb3Forms(data, false);         // lampiran gagal? kirim tanpa lampiran
+        note = "Isi surat sudah masuk. (Lampiran .doc tidak terkirim.)";
+      }
       window.__suratFinal = data;
-      showStatus(st, "ok", "<b>Terkirim! ✅</b>");
-      setTimeout(() => setStep(3), 600);
+      showStatus(st, "ok", "<b>Terkirim! ✅</b><br>" + note);
+      setTimeout(() => setStep(3), 700);
     } else {
       openMailto(data);
       showStatus(st, "info", "<b>Email kamu akan terbuka otomatis.</b><br>Tekan kirim di aplikasi email.");
@@ -515,6 +517,20 @@ async function send(){
     showStatus(st, "err", "Gagal mengirim otomatis.<br>Unduh .doc lalu kirim ke <b>"+CONFIG.targetEmail+"</b>.");
     btn.disabled = false; btn.textContent = "📤 Kirim ke Satu Persen";
   }
+}
+
+// Kirim ke Web3Forms. withFile=true → sertakan lampiran .doc.
+async function submitWeb3Forms(data, withFile){
+  const fd = new FormData();
+  fd.append("access_key", CONFIG.web3formsKey);
+  Object.keys(data).forEach(k => fd.append(k, data[k] == null ? "" : String(data[k])));
+  if (withFile) fd.append("attachment", buildDocBlob(), docFileName());
+  const res = await fetch("https://api.web3forms.com/submit", {
+    method: "POST", headers: { "Accept": "application/json" }, body: fd
+  });
+  const j = await res.json();
+  if (!j.success) throw new Error(j.message || "Gagal");
+  return j;
 }
 
 function openMailto(data){
@@ -539,7 +555,10 @@ Dikirim  : ${data._waktu}`);
 /* ============================================================
    Download .doc / PDF
    ============================================================ */
-function downloadDoc(){
+function docFileName(){
+  return `Surat-Rekomendasi-${(val("instansi")||"Instansi").replace(/[^\w]+/g,"-")}.doc`;
+}
+function buildDocBlob(){
   const inner = $("paper").innerHTML;
   const html =
 `<html xmlns:o='urn:schemas-microsoft-com:office:office'
@@ -558,10 +577,13 @@ function downloadDoc(){
   .sig-ph{color:#9aa4af}
 </style></head>
 <body>${inner}</body></html>`;
-  const blob = new Blob(["\ufeff", html], {type:"application/msword"});
+  return new Blob(["\ufeff", html], {type:"application/msword"});
+}
+function downloadDoc(){
+  const blob = buildDocBlob();
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `Surat-Rekomendasi-${(val("instansi")||"Instansi").replace(/[^\w]+/g,"-")}.doc`;
+  a.download = docFileName();
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
