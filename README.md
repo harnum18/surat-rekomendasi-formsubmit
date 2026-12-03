@@ -135,3 +135,21 @@ Sudah live di GitHub Pages:
 **https://harnum18.github.io/surat-rekomendasi-satu-persen/**
 
 Setiap `git push` ke branch `main` → Pages otomatis memperbarui (link tetap sama).
+
+---
+
+## 6. Setup yang SUDAH aktif (per catatan ini)
+
+| Bagian | Detail |
+|---|---|
+| Halaman | `https://harnum18.github.io/surat-rekomendasi-satu-persen/` (GitHub Pages, branch `main`) |
+| Repo | `https://github.com/harnum18/surat-rekomendasi-satu-persen` |
+| Proxy AI | `https://satupersen-ai.vercel.app/api/refine` (Vercel project `satupersen-ai`) |
+| Key Gemini | disimpan sebagai **Environment Variable** di Vercel (`GEMINI_API_KEY`) — tidak ada di halaman/repo |
+| `CONFIG.ai` di `index.html` | `provider: "custom"`, `endpoint: "https://satupersen-ai.vercel.app/api/refine"`, `clientToken: "sp-1a1edd26b0c1"` |
+
+Catatan perawatan:
+- Ganti/pindah key Gemini → ubah Environment Variable `GEMINI_API_KEY` di Vercel, lalu **Redeploy**.
+- `clientToken` ikut terlihat di halaman (bukan rahasia kuat) — fungsinya menahan pemakaian asal-asalan.
+- Proxy ini di-deploy lewat API (bukan lewat integrasi Git), jadi kalau `api/refine.js` diubah,
+  perlu deploy ulang (kirim perintahnya saja).
